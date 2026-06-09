@@ -82,6 +82,18 @@ async function run() {
       res.send(result);
     });
 
+    app.get('/api/events', async (req, res) => {
+      const cursor = eventsCollection.find();
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+    app.get('/api/events/:id', async (req, res) => {
+      const { id } = req.params;
+      const query = { _id: new ObjectId(id) };
+      const result = await eventsCollection.findOne(query);
+      res.send(result);
+    });
+
     app.get('/api/events/:email', async (req, res) => {
       const { email } = req.params;
       console.log(email);

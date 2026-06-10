@@ -27,6 +27,7 @@ async function run() {
     const db = client.db('ticketoDb');
     const organizationCollection = db.collection('organizations');
     const eventsCollection = db.collection('events');
+    const usersCollection = db.collection('user');
     const bookingCollection = db.collection('bookings');
     const paymentCollection = db.collection('payments');
 
@@ -83,10 +84,32 @@ async function run() {
     });
 
     app.get('/api/events', async (req, res) => {
-      const cursor = eventsCollection.find();
+      const search = req.query.search;
+      const category = req.query.category;
+      const location = req.query.location;
+      const query = {}; // {title: "mern"}
+      if (search) {
+        query.title = {
+          $regex: search,
+          $options: 'i', // upper lower matter korbe na
+        };
+      }
+      if (category) {
+        // query.category = category;
+        // ?category=Music,Tech,Digial
+        // console.log(category, category.split(',')); ["Music", "Tech", "Digital"]
+
+        query.category = { $in: category.split(',') };
+      }
+      if (location) {
+        query.location = location;
+      }
+
+      const cursor = eventsCollection.find(query);
       const result = await cursor.toArray();
       res.send(result);
     });
+
     app.get('/api/single-events/:id', async (req, res) => {
       const { id } = req.params;
       const query = { _id: new ObjectId(id) };
@@ -96,7 +119,7 @@ async function run() {
 
     app.get('/api/events/:email', async (req, res) => {
       const { email } = req.params;
-      console.log(email);
+      // console.log(email);
 
       const result = await eventsCollection.find({ organizationEmail: email }).toArray();
       res.send(result);
@@ -104,8 +127,21 @@ async function run() {
 
     app.post('/api/events', async (req, res) => {
       const data = req.body;
+      // console.log(data);
+      const organizer = await usersCollection.findOne({ email: data?.organizationEmail });
+      const organizerEventsCounts = await eventsCollection.countDocuments({
+        organizationEmail: data?.organizationEmail,
+      });
+      // console.log(organizerEventsCounts);
+
+      if (!organizer?.isPremium && organizerEventsCounts >= 3) {
+        return res.status(401).send({
+          message: 'Your free limit is over',
+        });
+      }
       const result = await eventsCollection.insertOne({
         ...data,
+        status: 'pending',
       });
       // console.log(result);
 
